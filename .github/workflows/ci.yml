@@ -9,8 +9,8 @@ on:
       - main
 
 jobs:
-  build:
-    name: Build
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -18,30 +18,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - uses: pre-commit/action@v3.0.1
-
       - uses: astral-sh/setup-uv@v10.1.0
 
-      - name: Install build
-        run: uv pip install --system -c requirements-dev.txt build
-
-      - name: Build dist
-        run: python -m build
-
-      - name: Upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: dist/
+      - name: Run pre-commit
+        run: uv run --frozen pre-commit run --all-files
 
   tests:
     name: Tests
     runs-on: ubuntu-latest
-    needs: build
 
     steps:
       - name: Checkout
@@ -60,40 +44,27 @@ jobs:
           gdal-config --version
           ogr2ogr --version
 
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
       - uses: astral-sh/setup-uv@v10.1.0
-
-      - name: Download artifact
-        uses: actions/download-artifact@v8
-        with:
-          path: dist/
-          merge-multiple: true
-
-      - name: Install nox
-        run: uv pip install --system -c requirements-dev.txt nox
 
       - name: Django checks
         env:
           SPATIALITE_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/mod_spatialite.so
-        run: nox -s django
+        run: uv run --frozen nox -s django
 
       - name: Migrations
         env:
           SPATIALITE_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/mod_spatialite.so
-        run: nox -s migrations
+        run: uv run --frozen nox -s migrations
 
       - name: Test (lowest)
         env:
           SPATIALITE_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/mod_spatialite.so
-        run: nox -s test-lowest -- --cov --durations=20 --junit-xml=junit-lowest.xml
+        run: uv run --frozen nox -s test-lowest -- --cov --durations=20 --junit-xml=junit-lowest.xml
 
       - name: Test (latest)
         env:
           SPATIALITE_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu/mod_spatialite.so
-        run: nox -s test -- --cov --durations=20 --junit-xml=junit-latest.xml
+        run: uv run --frozen nox -s test -- --cov --durations=20 --junit-xml=junit-latest.xml
 
       - name: Test Report
         uses: dorny/test-reporter@v3
